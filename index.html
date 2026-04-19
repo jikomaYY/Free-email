@@ -1,0 +1,88 @@
+<!DOCTYPE html>
+<html>
+<head>
+  <title>Temp Mail Demo</title>
+  <style>
+    body { font-family: Arial; text-align: center; margin-top: 50px; }
+    button { padding: 10px 20px; font-size: 16px; }
+    .box { margin-top: 20px; }
+  </style>
+</head>
+<body>
+
+  <h2>Temp Mail</h2>
+  <button onclick="createEmail()">Tạo Email</button>
+
+  <div class="box">
+    <p>Email: <span id="email">Chưa có</span></p>
+    <p>Password: <span id="pass">Không cần</span></p>
+  </div>
+
+  <div class="box">
+    <h3>Mã xác minh:</h3>
+    <ul id="messages"></ul>
+  </div>
+
+<script>
+let login, domain;
+
+async function createEmail() {
+  // lấy domain
+  let res = await fetch("https://api.mail.tm/domains");
+  let data = await res.json();
+
+  domain = data["hydra:member"][0].domain;
+  login = "user" + Math.floor(Math.random() * 100000);
+
+  let email = login + "@" + domain;
+
+  // tạo account
+  await fetch("https://api.mail.tm/accounts", {
+    method: "POST",
+    headers: {"Content-Type": "application/json"},
+    body: JSON.stringify({
+      address: email,
+      password: "123456"
+    })
+  });
+
+  document.getElementById("email").innerText = email;
+  document.getElementById("pass").innerText = "123456";
+
+  getMessages();
+}
+
+async function getMessages() {
+  let res = await fetch("https://api.mail.tm/token", {
+    method: "POST",
+    headers: {"Content-Type": "application/json"},
+    body: JSON.stringify({
+      address: login + "@" + domain,
+      password: "123456"
+    })
+  });
+
+  let tokenData = await res.json();
+  let token = tokenData.token;
+
+  setInterval(async () => {
+    let msgRes = await fetch("https://api.mail.tm/messages", {
+      headers: { "Authorization": "Bearer " + token }
+    });
+
+    let msgData = await msgRes.json();
+    let list = document.getElementById("messages");
+    list.innerHTML = "";
+
+    msgData["hydra:member"].forEach(m => {
+      let li = document.createElement("li");
+      li.innerText = m.subject;
+      list.appendChild(li);
+    });
+
+  }, 5000);
+}
+</script>
+
+</body>
+</html>
